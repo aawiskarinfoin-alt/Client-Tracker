@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClientFlow — Web & App Client Tracker</title>
+  
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- =========================================================
+       VIEW 1: LOGIN GATE SCREEN
+       ========================================================= -->
+  <div id="loginScreen" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+    <!-- Top-right Theme Toggle on Login -->
+    <div class="fixed top-4 right-4">
+      <button onclick="toggleTheme()" type="button" aria-label="Toggle theme" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition shadow-sm">
+        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+      </button>
+    </div>
+
+    <div class="w-full max-w-md space-y-5">
+      <!-- Brand Header -->
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 mx-auto">
+          <i data-lucide="layers" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">ClientFlow Team CRM</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Sign in to access your shared client & project pipeline</p>
+      </div>
+
+      <!-- Login Card -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-6 sm:p-7 shadow-xl space-y-5">
+        <!-- Connection Badge -->
+        <div id="loginDbBadge" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="loginDbDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="loginDbStatusText" class="font-medium text-slate-600 dark:text-slate-300">Database not configured yet</span>
+          </div>
+          <button type="button" onclick="toggleLoginDbPanel()" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
+            Configure
+          </button>
+        </div>
+
+        <!-- Collapsible Database Connection Settings Panel -->
+        <div id="loginDbPanel" class="hidden p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Supabase Connection</span>
+            <span class="text-[11px] text-slate-400">Saved locally on this laptop</span>
+          </div>
+          <div>
+            <label for="loginSupabaseUrl" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Supabase Project URL</label>
+            <input id="loginSupabaseUrl" type="url" placeholder="https://xyzcompany.supabase.co" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="loginSupabaseKey" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Supabase Anon Public Key</label>
+            <input id="loginSupabaseKey" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="saveDbConfigFromLogin()" class="px-3.5 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:opacity-90 text-white text-xs font-semibold transition">
+              Save Connection
+            </button>
+          </div>
+        </div>
+
+        <!-- Error Alert Box -->
+        <div id="loginErrorBox" class="hidden p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs flex items-start gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <span id="loginErrorText">Invalid login credentials.</span>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+          <div>
+            <label for="loginEmail" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Login ID / Email
+            </label>
+            <div class="relative">
+              <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="loginEmail" type="email" required placeholder="you@agency.com" class="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div>
+            <label for="loginPassword" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Password
+            </label>
+            <div class="relative">
+              <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <button id="signInBtn" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
+            <span>Sign In</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+          <span class="flex-shrink mx-3 text-xs text-slate-400">or preview without database</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+        </div>
+
+        <!-- Demo Mode CTA -->
+        <button type="button" onclick="enterDemoMode()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition">
+          <i data-lucide="play-circle" class="w-4 h-4 text-emerald-500"></i>
+          <span>Try Demo Mode (Offline Preview)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 2: AUTHENTICATED CLIENT TRACKER DASHBOARD
+       ========================================================= -->
+  <div id="dashboardScreen" class="hidden">
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <!-- Brand & Live Sync Indicator -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none truncate">ClientFlow</h1>
+              <!-- Live Sync Status Pill -->
+              <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="syncLabel">Synced with Cloud</span>
+              </span>
+            </div>
+            <p id="loggedInUserDisplay" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Signed in as user@agency.com</p>
+          </div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <!-- Export CSV -->
+          <button onclick="exportCSV()" type="button" title="Export CSV" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i>
+            <span class="hidden md:inline">Export CSV</span>
+          </button>
+
+          <!-- Connection Settings Modal Trigger -->
+          <button onclick="openConnectionModal()" type="button" title="Database Connection" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 transition">
+            <i data-lucide="database" class="w-4 h-4 text-indigo-400"></i>
+            <span class="hidden md:inline">Connection</span>
+          </button>
+
+          <!-- Theme Toggle -->
+          <button onclick="toggleTheme()" type="button" aria-label="Toggle theme" class="p-2 sm:p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+          </button>
+
+          <!-- Add Client CTA -->
+          <button onclick="openClientModal()" type="button" class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-md shadow-indigo-600/20 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Add Client</span>
+          </button>
+
+          <!-- Log Out -->
+          <button onclick="handleLogout()" type="button" title="Log Out" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Log Out</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      
+      <!-- Summary KPI Cards -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Client Summary Metrics">
+        <div onclick="quickFilterStatus('ALL')" class="cursor-pointer group p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-indigo-500/50 transition shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Clients</span>
+            <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover:bg-indigo-500/10 group-hover:text-indigo-400 transition">
+              <i data-lucide="users" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="statTotal" class="text-2xl sm:text-3xl font-bold mt-2">0</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Shared team records</p>
+        </div>
+
+        <div onclick="quickFilterStatus('Possible Client')" class="cursor-pointer group p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-amber-500/50 transition shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Possible Clients</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-500">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="statLeads" class="text-2xl sm:text-3xl font-bold mt-2 text-amber-600 dark:text-amber-400">0</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Leads to follow up</p>
+        </div>
+
+        <div onclick="quickFilterStatus('ACTIVE')" class="cursor-pointer group p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-indigo-500/50 transition shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Projects</span>
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-500 dark:text-indigo-400">
+              <i data-lucide="code-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="statActive" class="text-2xl sm:text-3xl font-bold mt-2 text-indigo-600 dark:text-indigo-400">0</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Confirmed, Building & Review</p>
+        </div>
+
+        <div onclick="quickFilterStatus('Website Delivered')" class="cursor-pointer group p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-emerald-500/50 transition shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Website Delivered</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <p id="statDelivered" class="text-2xl sm:text-3xl font-bold mt-2 text-emerald-600 dark:text-emerald-400">0</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Completed & launched</p>
+        </div>
+      </section>
+
+      <!-- Search & Filter Bar -->
+      <section class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm space-y-3">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input 
+              id="searchInput" 
+              type="text" 
+              placeholder="Search client name, contact number, or location..." 
+              class="w-full pl-10 pr-9 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+            />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap gap-2.5">
+            <select id="statusFilter" class="flex-1 sm:w-48 px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">All Order Statuses</option>
+              <option value="Possible Client">Possible Client</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Review">Review</option>
+              <option value="Website Delivered">Website Delivered</option>
+              <option value="ACTIVE">All Active Projects</option>
+            </select>
+
+            <select id="serviceFilter" class="flex-1 sm:w-44 px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">All Project Types</option>
+              <option value="Website">Website</option>
+              <option value="Mobile App">Mobile App</option>
+              <option value="Web + App">Web + App</option>
+              <option value="Redesign">Redesign</option>
+            </select>
+
+            <button id="resetFiltersBtn" onclick="resetFilters()" class="hidden px-3 py-2.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Status Pills -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+          <span class="text-slate-400 shrink-0">Quick View:</span>
+          <button onclick="quickFilterStatus('ALL')" data-pill="ALL" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">All</button>
+          <button onclick="quickFilterStatus('Possible Client')" data-pill="Possible Client" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">Possible Client</button>
+          <button onclick="quickFilterStatus('Confirmed')" data-pill="Confirmed" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">Confirmed</button>
+          <button onclick="quickFilterStatus('In Progress')" data-pill="In Progress" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">In Progress</button>
+          <button onclick="quickFilterStatus('Review')" data-pill="Review" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">Review</button>
+          <button onclick="quickFilterStatus('Website Delivered')" data-pill="Website Delivered" class="status-pill px-3 py-1.5 rounded-lg font-medium transition shrink-0">Website Delivered</button>
+        </div>
+      </section>
+
+      <!-- Loading Skeleton -->
+      <div id="loadingIndicator" class="hidden py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+        <div class="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        Syncing shared client records...
+      </div>
+
+      <!-- Desktop Table View -->
+      <section id="desktopTableSection" class="hidden lg:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="py-3.5 px-5">Client Name & Notes</th>
+                <th class="py-3.5 px-4">Contact Number</th>
+                <th class="py-3.5 px-4">Website / App</th>
+                <th class="py-3.5 px-4">Location</th>
+                <th class="py-3.5 px-4">Order Status</th>
+                <th class="py-3.5 px-5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="desktopTableBody" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <!-- Rows injected via JS -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Mobile & Tablet Card View -->
+      <section id="mobileCardsContainer" class="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Cards injected via JS -->
+      </section>
+
+      <!-- Empty State -->
+      <section id="emptyState" class="hidden py-16 px-4 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50 dark:bg-slate-900/40">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="folder-search" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-base font-semibold">No matching clients found</h3>
+        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1">
+          Add your first client or clear your active filters to see all records.
+        </p>
+        <div class="mt-5 flex items-center justify-center gap-3">
+          <button onclick="resetFilters()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Clear Filters
+          </button>
+          <button onclick="openClientModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">
+            + Add Client
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       MODAL 1: ADD / EDIT CLIENT
+       ========================================================= -->
+  <div id="clientModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="modalTitle" class="text-lg font-bold">Add New Client</h2>
+        <button onclick="closeClientModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="clientForm" onsubmit="handleClientFormSubmit(event)" class="p-6 space-y-4">
+        <input type="hidden" id="clientId" />
+
+        <div>
+          <label for="clientName" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Client Name <span class="text-rose-500">*</span>
+          </label>
+          <input id="clientName" type="text" required placeholder="e.g., Hotel Panash / Koshi Mart" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="clientPhone" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Contact Number <span class="text-rose-500">*</span>
+            </label>
+            <input id="clientPhone" type="tel" required placeholder="e.g., +977 9801234567" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label for="clientLocation" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Location <span class="text-rose-500">*</span>
+            </label>
+            <input id="clientLocation" type="text" required placeholder="e.g., Letang, Biratnagar, Jhapa" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="clientService" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Website or App Requested
+            </label>
+            <select id="clientService" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Website">Website</option>
+              <option value="Mobile App">Mobile App</option>
+              <option value="Web + App">Web + App</option>
+              <option value="Redesign">Redesign</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="clientStatus" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Order Status
+            </label>
+            <select id="clientStatus" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Possible Client">Possible Client</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Review">Review</option>
+              <option value="Website Delivered">Website Delivered</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="clientBudget" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Estimated Budget / Price (Optional)
+          </label>
+          <input id="clientBudget" type="text" placeholder="e.g., NPR 30,000" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label for="clientNotes" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            Project Notes
+          </label>
+          <textarea id="clientNotes" rows="3" placeholder="Domain name, features, payment status, or follow-up reminder..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" onclick="closeClientModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Cancel
+          </button>
+          <button id="saveClientBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition">
+            Save Client
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: DATABASE CONNECTION SETTINGS (IN-APP)
+       ========================================================= -->
+  <div id="connectionModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold">Database Connection</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Shared Supabase credentials</p>
+          </div>
+        </div>
+        <button onclick="closeConnectionModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="modalSupabaseUrl" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Supabase Project URL</label>
+          <input id="modalSupabaseUrl" type="url" placeholder="https://xyzcompany.supabase.co" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="modalSupabaseKey" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Supabase Anon Key</label>
+          <input id="modalSupabaseKey" type="password" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+
+      <div class="pt-2 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="closeConnectionModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+          Close
+        </button>
+        <button type="button" onclick="saveDbConfigFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">
+          Save & Reconnect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: DELETE CONFIRMATION
+       ========================================================= -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+      <div class="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center mb-4">
+        <i data-lucide="trash-2" class="w-5 h-5"></i>
+      </div>
+      <h3 class="text-lg font-bold">Delete Client Record?</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+        Remove <span id="deleteClientName" class="font-semibold text-slate-800 dark:text-slate-200"></span> from the database? This updates immediately for your whole team.
+      </p>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Cancel
+        </button>
+        <button id="confirmDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-sm font-medium shadow-xl border border-slate-700">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMessage">Saved successfully</span>
+  </div>
+
+  <script>
+    /**
+     * Storage Keys & State
+     */
+    const THEME_KEY = 'clientflow_theme_v2';
+    const DB_CONFIG_KEY = 'clientflow_supabase_config_v1';
+    const DEMO_CLIENTS_KEY = 'clientflow_demo_clients_v1';
+
+    // Starter records for Demo Mode
+    const INITIAL_DEMO_CLIENTS = [
+      {
+        id: 'demo-1',
+        client_name: 'Hotel Panash & Lounge',
+        contact_number: '+977 9804311209',
+        project_type: 'Website',
+        location: 'Bhadrapur, Jhapa',
+        status: 'Website Delivered',
+        budget: 'NPR 35,000',
+        notes: 'Room booking inquiry form, gallery & Google Maps completed.',
+        updated_by: 'founder@agency.com'
+      },
+      {
+        id: 'demo-2',
+        client_name: 'Koshi Quick Delivery',
+        contact_number: '+977 9815398841',
+        project_type: 'Web + App',
+        location: 'Biratnagar',
+        status: 'In Progress',
+        budget: 'NPR 120,000',
+        notes: 'Android customer app + admin web panel. Payment API next.',
+        updated_by: 'partner@agency.com'
+      },
+      {
+        id: 'demo-3',
+        client_name: 'Letang Dental & Polyclinic',
+        contact_number: '+977 9842077615',
+        project_type: 'Website',
+        location: 'Letang, Morang',
+        status: 'Possible Client',
+        budget: 'NPR 22,000',
+        notes: 'Follow up Friday regarding doctor appointment slots.',
+        updated_by: 'founder@agency.com'
+      },
+      {
+        id: 'demo-4',
+        client_name: 'Purwanchal Fresh Mart',
+        contact_number: '+977 9862144902',
+        project_type: 'Mobile App',
+        location: 'Itahari',
+        status: 'Confirmed',
+        budget: 'NPR 75,000',
+        notes: '50% advance paid. Starting UI screens.',
+        updated_by: 'partner@agency.com'
+      }
+    ];
+
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let currentUserEmail = null;
+    let isDemoMode = false;
+
+    let clients = [];
+    let activeStatusFilter = 'ALL';
+    let activeServiceFilter = 'ALL';
+    let searchQuery = '';
+    let clientToDeleteId = null;
+
+    /**
+     * Initialize App on Load
+     */
+    document.addEventListener('DOMContentLoaded', async () => {
+      initTheme();
+      bindUIEvents();
+      populateDbInputsFromStorage();
+      await initSupabaseFromStorage();
+      lucide.createIcons();
+    });
+
+    /**
+     * Theme Management
+     */
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    }
+
+    /**
+     * Database Config Helpers
+     */
+    function getSavedDbConfig() {
+      try {
+        const raw = localStorage.getItem(DB_CONFIG_KEY);
+        return raw ? JSON.parse(raw) : { url: '', key: '' };
+      } catch {
+        return { url: '', key: '' };
+      }
+    }
+
+    function populateDbInputsFromStorage() {
+      const cfg = getSavedDbConfig();
+      document.getElementById('loginSupabaseUrl').value = cfg.url || '';
+      document.getElementById('loginSupabaseKey').value = cfg.key || '';
+      document.getElementById('modalSupabaseUrl').value = cfg.url || '';
+      document.getElementById('modalSupabaseKey').value = cfg.key || '';
+      updateLoginDbIndicator(Boolean(cfg.url && cfg.key));
+    }
+
+    function updateLoginDbIndicator(isConfigured) {
+      const dot = document.getElementById('loginDbDot');
+      const text = document.getElementById('loginDbStatusText');
+      if (isConfigured) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = 'Connected to shared Supabase database';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = 'Paste Supabase keys to enable cloud sync';
+      }
+    }
+
+    function toggleLoginDbPanel() {
+      document.getElementById('loginDbPanel').classList.toggle('hidden');
+    }
+
+    async function saveDbConfigFromLogin() {
+      const url = document.getElementById('loginSupabaseUrl').value.trim();
+      const key = document.getElementById('loginSupabaseKey').value.trim();
+      if (!url || !key) {
+        showLoginError('Please enter both Supabase Project URL and Anon Key.');
+        return;
+      }
+      localStorage.setItem(DB_CONFIG_KEY, JSON.stringify({ url, key }));
+      populateDbInputsFromStorage();
+      document.getElementById('loginDbPanel').classList.add('hidden');
+      hideLoginError();
+      await initSupabaseFromStorage();
+      showToast('Database connection saved');
+    }
+
+    async function saveDbConfigFromModal() {
+      const url = document.getElementById('modalSupabaseUrl').value.trim();
+      const key = document.getElementById('modalSupabaseKey').value.trim();
+      if (!url || !key) {
+        showToast('Both URL and Anon Key are required');
+        return;
+      }
+      localStorage.setItem(DB_CONFIG_KEY, JSON.stringify({ url, key }));
+      populateDbInputsFromStorage();
+      closeConnectionModal();
+      isDemoMode = false;
+      await initSupabaseFromStorage();
+      if (!currentUserEmail) {
+        showLoginScreen();
+        showToast('Saved! Please sign in with your team Login ID.');
+      }
+    }
+
+    /**
+     * Initialize Supabase Client & Check Active Session
+     */
+    async function initSupabaseFromStorage() {
+      const cfg = getSavedDbConfig();
+      if (!cfg.url || !cfg.key || !window.supabase) {
+        supabaseClient = null;
+        return;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(cfg.url, cfg.key);
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+
+        if (data?.session?.user) {
+          isDemoMode = false;
+          currentUserEmail = data.session.user.email;
+          await enterAuthenticatedDashboard();
+        }
+      } catch (err) {
+        console.error('Supabase init error:', err);
+        showLoginError('Could not connect to Supabase. Verify your Project URL and Anon Key.');
+      }
+    }
+
+    /**
+     * Authentication Handlers
+     */
+    async function handleLoginSubmit(event) {
+      event.preventDefault();
+      hideLoginError();
+
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!supabaseClient) {
+        document.getElementById('loginDbPanel').classList.remove('hidden');
+        showLoginError('Please configure your Supabase Project URL & Anon Key first, or click "Try Demo Mode" below.');
+        return;
+      }
+
+      const btn = document.getElementById('signInBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Signing in...</span>';
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        isDemoMode = false;
+        currentUserEmail = data.user.email;
+        await enterAuthenticatedDashboard();
+      } catch (err) {
+        showLoginError(err.message || 'Invalid Login ID or password.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Sign In</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+        lucide.createIcons();
+      }
+    }
+
+    function enterDemoMode() {
+      isDemoMode = true;
+      currentUserEmail = 'demo@agency.com (Offline Preview)';
+      try {
+        const stored = localStorage.getItem(DEMO_CLIENTS_KEY);
+        clients = stored ? JSON.parse(stored) : [...INITIAL_DEMO_CLIENTS];
+        localStorage.setItem(DEMO_CLIENTS_KEY, JSON.stringify(clients));
+      } catch {
+        clients = [...INITIAL_DEMO_CLIENTS];
+      }
+      enterAuthenticatedDashboard();
+    }
+
+    async function handleLogout() {
+      if (realtimeChannel && supabaseClient) {
+        supabaseClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      if (!isDemoMode && supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      isDemoMode = false;
+      currentUserEmail = null;
+      clients = [];
+      showLoginScreen();
+      showToast('Signed out');
+    }
+
+    function showLoginScreen() {
+      document.getElementById('dashboardScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    async function enterAuthenticatedDashboard() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('dashboardScreen').classList.remove('hidden');
+
+      document.getElementById('loggedInUserDisplay').textContent = `Signed in as ${currentUserEmail}`;
+      updateSyncStatusBadge();
+
+      if (isDemoMode) {
+        renderApp();
+      } else {
+        await fetchClientsFromSupabase();
+        subscribeToRealtimeChanges();
+      }
+      lucide.createIcons();
+    }
+
+    function updateSyncStatusBadge() {
+      const badge = document.getElementById('syncBadge');
+      const dot = document.getElementById('syncDot');
+      const label = document.getElementById('syncLabel');
+
+      if (isDemoMode) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        label.textContent = 'Demo Mode';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+        label.textContent = 'Synced with Cloud';
+      }
+    }
+
+    function showLoginError(msg) {
+      const box = document.getElementById('loginErrorBox');
+      document.getElementById('loginErrorText').textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideLoginError() {
+      document.getElementById('loginErrorBox').classList.add('hidden');
+    }
+
+    /**
+     * Supabase CRUD & Live Realtime Sync
+     */
+    async function fetchClientsFromSupabase() {
+      if (!supabaseClient) return;
+      document.getElementById('loadingIndicator').classList.remove('hidden');
+      try {
+        const { data, error } = await supabaseClient
+          .from('clients')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        clients = data || [];
+        renderApp();
+      } catch (err) {
+        console.error('Fetch clients error:', err);
+        showToast('Error loading records: ' + err.message);
+      } finally {
+        document.getElementById('loadingIndicator').classList.add('hidden');
+      }
+    }
+
+    function subscribeToRealtimeChanges() {
+      if (!supabaseClient) return;
+      if (realtimeChannel) {
+        supabaseClient.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = supabaseClient
+        .channel('public:clients')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, () => {
+          fetchClientsFromSupabase();
+        })
+        .subscribe();
+    }
+
+    function saveDemoClients() {
+      try {
+        localStorage.setItem(DEMO_CLIENTS_KEY, JSON.stringify(clients));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    /**
+     * Bind UI Filter & Keyboard Events
+     */
+    function bindUIEvents() {
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQuery);
+        renderApp();
+      });
+
+      document.getElementById('statusFilter').addEventListener('change', (e) => {
+        activeStatusFilter = e.target.value;
+        renderApp();
+      });
+
+      document.getElementById('serviceFilter').addEventListener('change', (e) => {
+        activeServiceFilter = e.target.value;
+        renderApp();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeClientModal();
+          closeConnectionModal();
+          closeDeleteModal();
+        }
+      });
+    }
+
+    /**
+     * Filtering Logic
+     */
+    function quickFilterStatus(status) {
+      activeStatusFilter = status;
+      document.getElementById('statusFilter').value = status;
+      renderApp();
+    }
+
+    function clearSearch() {
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderApp();
+    }
+
+    function resetFilters() {
+      activeStatusFilter = 'ALL';
+      activeServiceFilter = 'ALL';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('serviceFilter').value = 'ALL';
+      clearSearch();
+      renderApp();
+    }
+
+    function getFilteredClients() {
+      return clients.filter((client) => {
+        if (activeStatusFilter === 'ACTIVE') {
+          if (!['Confirmed', 'In Progress', 'Review'].includes(client.status)) return false;
+        } else if (activeStatusFilter !== 'ALL' && client.status !== activeStatusFilter) {
+          return false;
+        }
+
+        if (activeServiceFilter !== 'ALL' && client.project_type !== activeServiceFilter) {
+          return false;
+        }
+
+        if (searchQuery) {
+          const haystack = `${client.client_name} ${client.contact_number} ${client.location} ${client.notes || ''}`.toLowerCase();
+          if (!haystack.includes(searchQuery)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    /**
+     * Badges & Helpers
+     */
+    function getStatusBadgeClasses(status) {
+      switch (status) {
+        case 'Possible Client':
+          return 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30';
+        case 'Confirmed':
+          return 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/30';
+        case 'In Progress':
+          return 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30';
+        case 'Review':
+          return 'bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/30';
+        case 'Website Delivered':
+          return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30';
+        default:
+          return 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30';
+      }
+    }
+
+    function getServiceBadge(service) {
+      const iconMap = {
+        'Website': 'globe',
+        'Mobile App': 'smartphone',
+        'Web + App': 'layers',
+        'Redesign': 'paintbrush'
+      };
+      const icon = iconMap[service] || 'code';
+      return `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+          <i data-lucide="${icon}" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
+          ${escapeHTML(service)}
+        </span>
+      `;
+    }
+
+    function formatWhatsAppLink(phone) {
+      const digits = (phone || '').replace(/\D/g, '');
+      return `https://wa.me/${digits}`;
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    /**
+     * Render Dashboard UI
+     */
+    function renderApp() {
+      updateStats();
+      updatePillStyles();
+
+      const hasFilters = activeStatusFilter !== 'ALL' || activeServiceFilter !== 'ALL' || searchQuery.length > 0;
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilters);
+
+      const filtered = getFilteredClients();
+      const tbody = document.getElementById('desktopTableBody');
+      const cardsContainer = document.getElementById('mobileCardsContainer');
+      const emptyState = document.getElementById('emptyState');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        cardsContainer.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      // Desktop Table Rows
+      tbody.innerHTML = filtered.map((client) => `
+        <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition">
+          <!-- Client Name + Notes Preview -->
+          <td class="py-4 px-5 max-w-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-slate-900 dark:text-white">${escapeHTML(client.client_name)}</span>
+              ${client.budget ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">${escapeHTML(client.budget)}</span>` : ''}
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5" title="${escapeHTML(client.notes)}">
+              ${client.notes ? escapeHTML(client.notes) : '<span class="italic opacity-60">No notes added</span>'}
+            </p>
+            ${client.updated_by ? `<div class="text-[11px] text-slate-400 mt-0.5">By ${escapeHTML(client.updated_by)}</div>` : ''}
+          </td>
+
+          <!-- Contact Number + Call / WhatsApp -->
+          <td class="py-4 px-4 whitespace-nowrap">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs sm:text-sm text-slate-700 dark:text-slate-300">${escapeHTML(client.contact_number)}</span>
+              <a href="tel:${escapeHTML(client.contact_number)}" title="Call" class="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/20 text-slate-600 dark:text-slate-300 hover:text-indigo-400 transition">
+                <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+              </a>
+              <a href="${formatWhatsAppLink(client.contact_number)}" target="_blank" rel="noopener noreferrer" title="WhatsApp" class="p-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 transition">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </td>
+
+          <!-- Website / App -->
+          <td class="py-4 px-4 whitespace-nowrap">
+            ${getServiceBadge(client.project_type)}
+          </td>
+
+          <!-- Location -->
+          <td class="py-4 px-4">
+            <div class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i>
+              <span>${escapeHTML(client.location)}</span>
+            </div>
+          </td>
+
+          <!-- Inline Order Status -->
+          <td class="py-4 px-4 whitespace-nowrap">
+            <select 
+              onchange="updateClientStatus('${client.id}', this.value)" 
+              aria-label="Order status for ${escapeHTML(client.client_name)}"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 transition ${getStatusBadgeClasses(client.status)}"
+            >
+              <option value="Possible Client" class="bg-slate-900 text-white" ${client.status === 'Possible Client' ? 'selected' : ''}>Possible Client</option>
+              <option value="Confirmed" class="bg-slate-900 text-white" ${client.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+              <option value="In Progress" class="bg-slate-900 text-white" ${client.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option value="Review" class="bg-slate-900 text-white" ${client.status === 'Review' ? 'selected' : ''}>Review</option>
+              <option value="Website Delivered" class="bg-slate-900 text-white" ${client.status === 'Website Delivered' ? 'selected' : ''}>Website Delivered</option>
+            </select>
+          </td>
+
+          <!-- Actions -->
+          <td class="py-4 px-5 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button onclick="openClientModal('${client.id}')" title="Edit Client" class="p-2 rounded-lg text-slate-500 hover:text-indigo-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="promptDeleteClient('${client.id}')" title="Delete Client" class="p-2 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      // Mobile & Tablet Cards
+      cardsContainer.innerHTML = filtered.map((client) => `
+        <article class="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 shadow-sm flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-white leading-snug">${escapeHTML(client.client_name)}</h3>
+                <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-400"></i>
+                  <span>${escapeHTML(client.location)}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openClientModal('${client.id}')" aria-label="Edit" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-indigo-400 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="promptDeleteClient('${client.id}')" aria-label="Delete" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-rose-400 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              ${getServiceBadge(client.project_type)}
+              ${client.budget ? `<span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">${escapeHTML(client.budget)}</span>` : ''}
+            </div>
+
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+              <span class="font-mono text-xs font-medium text-slate-700 dark:text-slate-200">${escapeHTML(client.contact_number)}</span>
+              <div class="flex items-center gap-2">
+                <a href="tel:${escapeHTML(client.contact_number)}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-xs font-medium shadow-sm hover:text-indigo-400 transition">
+                  <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                  Call
+                </a>
+                <a href="${formatWhatsAppLink(client.contact_number)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium shadow-sm hover:bg-emerald-500 transition">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                  WhatsApp
+                </a>
+              </div>
+            </div>
+
+            ${client.notes ? `
+              <p class="text-xs text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 rounded-xl">
+                ${escapeHTML(client.notes)}
+              </p>
+            ` : ''}
+          </div>
+
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Order Status:</span>
+            <select 
+              onchange="updateClientStatus('${client.id}', this.value)" 
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 ${getStatusBadgeClasses(client.status)}"
+            >
+              <option value="Possible Client" class="bg-slate-900 text-white" ${client.status === 'Possible Client' ? 'selected' : ''}>Possible Client</option>
+              <option value="Confirmed" class="bg-slate-900 text-white" ${client.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+              <option value="In Progress" class="bg-slate-900 text-white" ${client.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option value="Review" class="bg-slate-900 text-white" ${client.status === 'Review' ? 'selected' : ''}>Review</option>
+              <option value="Website Delivered" class="bg-slate-900 text-white" ${client.status === 'Website Delivered' ? 'selected' : ''}>Website Delivered</option>
+            </select>
+          </div>
+        </article>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = clients.length;
+      document.getElementById('statLeads').textContent = clients.filter(c => c.status === 'Possible Client').length;
+      document.getElementById('statActive').textContent = clients.filter(c => ['Confirmed', 'In Progress', 'Review'].includes(c.status)).length;
+      document.getElementById('statDelivered').textContent = clients.filter(c => c.status === 'Website Delivered').length;
+    }
+
+    function updatePillStyles() {
+      document.querySelectorAll('.status-pill').forEach((btn) => {
+        const pillValue = btn.getAttribute('data-pill');
+        if (pillValue === activeStatusFilter) {
+          btn.className = 'status-pill px-3 py-1.5 rounded-lg font-semibold bg-indigo-600 text-white shadow-sm transition shrink-0';
+        } else {
+          btn.className = 'status-pill px-3 py-1.5 rounded-lg font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition shrink-0';
+        }
+      });
+    }
+
+    /**
+     * Inline Status Update (Cloud + Demo)
+     */
+    async function updateClientStatus(id, newStatus) {
+      const idx = clients.findIndex(c => String(c.id) === String(id));
+      if (idx === -1) return;
+
+      const previousStatus = clients[idx].status;
+      clients[idx].status = newStatus;
+      clients[idx].updated_by = currentUserEmail;
+      renderApp();
+
+      if (isDemoMode) {
+        saveDemoClients();
+        showToast(`Status updated to "${newStatus}"`);
+        return;
+      }
+
+      try {
+        const { error } = await supabaseClient
+          .from('clients')
+          .update({ status: newStatus, updated_by: currentUserEmail })
+          .eq('id', id);
+
+        if (error) throw error;
+        showToast(`Synced status: "${newStatus}"`);
+      } catch (err) {
+        clients[idx].status = previousStatus;
+        renderApp();
+        showToast('Failed to update status: ' + err.message);
+      }
+    }
+
+    /**
+     * Add / Edit Client Modal
+     */
+    function openClientModal(clientId = null) {
+      const modal = document.getElementById('clientModal');
+      const form = document.getElementById('clientForm');
+      const title = document.getElementById('modalTitle');
+
+      form.reset();
+
+      if (clientId) {
+        const client = clients.find(c => String(c.id) === String(clientId));
+        if (!client) return;
+        title.textContent = 'Edit Client Details';
+        document.getElementById('clientId').value = client.id;
+        document.getElementById('clientName').value = client.client_name;
+        document.getElementById('clientPhone').value = client.contact_number;
+        document.getElementById('clientLocation').value = client.location;
+        document.getElementById('clientService').value = client.project_type;
+        document.getElementById('clientStatus').value = client.status;
+        document.getElementById('clientBudget').value = client.budget || '';
+        document.getElementById('clientNotes').value = client.notes || '';
+      } else {
+        title.textContent = 'Add New Client';
+        document.getElementById('clientId').value = '';
+      }
+
+      modal.classList.remove('hidden');
+      document.getElementById('clientName').focus();
+    }
+
+    function closeClientModal() {
+      document.getElementById('clientModal').classList.add('hidden');
+    }
+
+    async function handleClientFormSubmit(event) {
+      event.preventDefault();
+
+      const id = document.getElementById('clientId').value;
+      const payload = {
+        client_name: document.getElementById('clientName').value.trim(),
+        contact_number: document.getElementById('clientPhone').value.trim(),
+        location: document.getElementById('clientLocation').value.trim(),
+        project_type: document.getElementById('clientService').value,
+        status: document.getElementById('clientStatus').value,
+        budget: document.getElementById('clientBudget').value.trim(),
+        notes: document.getElementById('clientNotes').value.trim(),
+        updated_by: currentUserEmail
+      };
+
+      if (!payload.client_name || !payload.contact_number || !payload.location) return;
+
+      if (isDemoMode) {
+        if (id) {
+          const idx = clients.findIndex(c => String(c.id) === String(id));
+          if (idx !== -1) clients[idx] = { ...clients[idx], ...payload };
+          showToast('Client updated');
+        } else {
+          clients.unshift({ id: 'demo-' + Date.now(), ...payload });
+          showToast('New client added');
+        }
+        saveDemoClients();
+        closeClientModal();
+        renderApp();
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveClientBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      try {
+        if (id) {
+          const { error } = await supabaseClient.from('clients').update(payload).eq('id', id);
+          if (error) throw error;
+          showToast('Client updated in cloud');
+        } else {
+          const { error } = await supabaseClient.from('clients').insert([payload]);
+          if (error) throw error;
+          showToast('New client synced to cloud');
+        }
+        closeClientModal();
+        await fetchClientsFromSupabase();
+      } catch (err) {
+        showToast('Save failed: ' + err.message);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Client';
+      }
+    }
+
+    /**
+     * Connection Modal Controls
+     */
+    function openConnectionModal() {
+      populateDbInputsFromStorage();
+      document.getElementById('connectionModal').classList.remove('hidden');
+    }
+
+    function closeConnectionModal() {
+      document.getElementById('connectionModal').classList.add('hidden');
+    }
+
+    /**
+     * Delete Client Controls
+     */
+    function promptDeleteClient(id) {
+      const client = clients.find(c => String(c.id) === String(id));
+      if (!client) return;
+      clientToDeleteId = id;
+      document.getElementById('deleteClientName').textContent = client.client_name;
+      document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      clientToDeleteId = null;
+      document.getElementById('deleteModal').classList.add('hidden');
+    }
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+      if (!clientToDeleteId) return;
+      const targetId = clientToDeleteId;
+      closeDeleteModal();
+
+      if (isDemoMode) {
+        clients = clients.filter(c => String(c.id) !== String(targetId));
+        saveDemoClients();
+        renderApp();
+        showToast('Client deleted');
+        return;
+      }
+
+      try {
+        const { error } = await supabaseClient.from('clients').delete().eq('id', targetId);
+        if (error) throw error;
+        await fetchClientsFromSupabase();
+        showToast('Client deleted from cloud');
+      } catch (err) {
+        showToast('Delete failed: ' + err.message);
+      }
+    });
+
+    /**
+     * CSV Export
+     */
+    function exportCSV() {
+      const headers = ['Client Name', 'Contact Number', 'Project Type', 'Location', 'Order Status', 'Budget', 'Notes', 'Updated By'];
+      const rows = clients.map(c => [
+        c.client_name,
+        c.contact_number,
+        c.project_type,
+        c.location,
+        c.status,
+        c.budget || '',
+        (c.notes || '').replace(/\n/g, ' '),
+        c.updated_by || ''
+      ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
+
+      const csvContent = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `clientflow-export-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('CSV exported');
+    }
+
+    /**
+     * Toast Feedback
+     */
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+  </script>
+</body>
+</html>
